@@ -11,7 +11,14 @@ from .cleaner import (
     run_cleaner,
     run_command_mode,
 )
-from .config import CleanerConfig, DEFAULT_LOG_FILE, config_from_dict, load_config, save_config, save_env_config
+from .config import (
+    DEFAULT_LOG_FILE,
+    CleanerConfig,
+    config_from_dict,
+    load_config,
+    save_config,
+    save_env_config,
+)
 
 __all__ = [
     "AvailableChannel",
@@ -31,4 +38,4 @@ __all__ = [
     "save_config",
 ]
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
