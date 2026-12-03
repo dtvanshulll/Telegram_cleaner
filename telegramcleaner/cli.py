@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from typing import Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from datetime import datetime
 
 from telebridge.errors import AuthenticationError, ConfigurationError, TeleBridgeError
 
+from . import __version__
 from .cleaner import TelegramCleaner, configure_logging, list_channels, run_command_mode
 from .config import (
     CleanerConfig,
@@ -56,7 +58,48 @@ def build_parser() -> argparse.ArgumentParser:
         description="Powerful Telegram channel cleaner CLI with userbot control and progress tracking.",
         prog="telegramcleaner",
     )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"telegramcleaner {__version__}",
+    )
     subparsers = parser.add_subparsers(dest="command")
+
+    def add_filter_flags(subparser: argparse.ArgumentParser) -> None:
+        subparser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Show what would be deleted without deleting anything.",
+        )
+        subparser.add_argument(
+            "--before",
+            type=_parse_date,
+            default=None,
+            metavar="YYYY-MM-DD",
+            help="Only delete messages sent before this date (UTC).",
+        )
+        subparser.add_argument(
+            "--after",
+            type=_parse_date,
+            default=None,
+            metavar="YYYY-MM-DD",
+            help="Only delete messages sent on or after this date (UTC).",
+        )
+        subparser.add_argument(
+            "--media-only",
+            action="store_true",
+            help="Only delete messages that contain media (photos, videos, files).",
+        )
+        subparser.add_argument(
+            "--skip-pinned",
+            action="store_true",
+            help="Never delete pinned messages.",
+        )
+        subparser.add_argument(
+            "--own-only",
+            action="store_true",
+            help="Only delete messages sent by your own account.",
+        )
 
     deleteall_parser = subparsers.add_parser(
         "deleteall",
@@ -64,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Delete all messages from a channel or group.",
     )
     deleteall_parser.add_argument("channel", help="Channel username, invite reference, or chat identifier.")
+    add_filter_flags(deleteall_parser)
 
     delete_parser = subparsers.add_parser(
         "delete",
@@ -72,9 +116,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     delete_parser.add_argument("value", type=_parse_positive_int, help="Number of recent messages to delete.")
     delete_parser.add_argument("channel", help="Channel username, invite reference, or chat identifier.")
+    add_filter_flags(delete_parser)
 
     clean_parser = subparsers.add_parser("clean", aliases=["c"], help="Alias for deleteall.")
     clean_parser.add_argument("channel", help="Channel username, invite reference, or chat identifier.")
+    add_filter_flags(clean_parser)
 
     subparsers.add_parser("list", help="List admin channels/groups, select one, and clean it.")
     subparsers.add_parser(
@@ -83,6 +129,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     return parser
+
+
+def _parse_date(raw_value: str) -> datetime:
+    try:
+        return datetime.strptime(raw_value, "%Y-%m-%d")
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"Invalid date '{raw_value}'. Use YYYY-MM-DD.") from error
 
 
 def _parse_positive_int(raw_value: str) -> int:
@@ -99,8 +152,23 @@ def _parse_positive_int(raw_value: str) -> int:
 async def _run_with_cleaner(
     config: CleanerConfig,
     operation: Callable[[TelegramCleaner], Awaitable[int]],
+    *,
+    dry_run: bool = False,
+    before: datetime | None = None,
+    after: datetime | None = None,
+    media_only: bool = False,
+    skip_pinned: bool = False,
+    own_only: bool = False,
 ) -> int:
-    cleaner = TelegramCleaner(config)
+    cleaner = TelegramCleaner(
+        config,
+        dry_run=dry_run,
+        before=before,
+        after=after,
+        media_only=media_only,
+        skip_pinned=skip_pinned,
+        own_only=own_only,
+    )
     await cleaner.start()
     try:
         return await operation(cleaner)
@@ -108,20 +176,20 @@ async def _run_with_cleaner(
         await cleaner.stop()
 
 
-async def _run_deleteall(config: CleanerConfig, channel: str) -> int:
+async def _run_deleteall(config: CleanerConfig, channel: str, *, options: dict) -> int:
     async def operation(cleaner: TelegramCleaner) -> int:
         result = await cleaner.clean_channel(channel)
-        return _print_cleanup_result(result)
+        return _print_cleanup_result(result, dry_run=bool(options.get("dry_run")))
 
-    return await _run_with_cleaner(config, operation)
+    return await _run_with_cleaner(config, operation, **options)
 
 
-async def _run_delete(config: CleanerConfig, value: int, channel: str) -> int:
+async def _run_delete(config: CleanerConfig, value: int, channel: str, *, options: dict) -> int:
     async def operation(cleaner: TelegramCleaner) -> int:
         result = await cleaner.clean_last_n(channel, value)
-        return _print_cleanup_result(result)
+        return _print_cleanup_result(result, dry_run=bool(options.get("dry_run")))
 
-    return await _run_with_cleaner(config, operation)
+    return await _run_with_cleaner(config, operation, **options)
 
 
 async def _run_list(config: CleanerConfig) -> int:
@@ -164,11 +232,12 @@ async def _run_list(config: CleanerConfig) -> int:
     return await _run_with_cleaner(config, operation)
 
 
-def _print_cleanup_result(result) -> int:
+def _print_cleanup_result(result, *, dry_run: bool = False) -> int:
+    action = "Would delete" if dry_run else "Deleted"
     if result.error:
         print_error(
             f"\nCleanup failed for {result.channel}\n"
-            f"Deleted: {result.deleted_messages}\n"
+            f"{action}: {result.deleted_messages}\n"
             f"Failed: {result.failed_messages}\n"
             f"Error: {result.error}"
         )
@@ -177,14 +246,14 @@ def _print_cleanup_result(result) -> int:
     if result.failed_messages:
         print_warning(
             f"\nFinished cleanup for {result.channel} with issues\n"
-            f"Deleted: {result.deleted_messages}\n"
+            f"{action}: {result.deleted_messages}\n"
             f"Failed: {result.failed_messages}"
         )
         return 1
 
     print_success(
         f"\nFinished cleanup for {result.channel}\n"
-        f"Deleted: {result.deleted_messages}\n"
+        f"{action}: {result.deleted_messages}\n"
         f"Failed: {result.failed_messages}"
     )
     return 0
@@ -208,6 +277,19 @@ def _looks_like_invalid_credentials(error: Exception) -> bool:
     return any(marker in message for marker in credential_markers)
 
 
+def _filter_options(args: argparse.Namespace) -> dict:
+    """Collect the deletion-filter flags shared by deleteall/clean/delete."""
+
+    return {
+        "dry_run": bool(getattr(args, "dry_run", False)),
+        "before": getattr(args, "before", None),
+        "after": getattr(args, "after", None),
+        "media_only": bool(getattr(args, "media_only", False)),
+        "skip_pinned": bool(getattr(args, "skip_pinned", False)),
+        "own_only": bool(getattr(args, "own_only", False)),
+    }
+
+
 def main() -> int:
     initialize_console()
     parser = build_parser()
@@ -225,12 +307,13 @@ def main() -> int:
         if args.command == "command-mode":
             return asyncio.run(run_command_mode(config))
         if args.command in {"deleteall", "clean"}:
-            if not _confirm_deleteall(args.channel):
+            options = _filter_options(args)
+            if not options["dry_run"] and not _confirm_deleteall(args.channel):
                 print_warning("Cleanup cancelled.")
                 return 1
-            return asyncio.run(_run_deleteall(config, args.channel))
+            return asyncio.run(_run_deleteall(config, args.channel, options=options))
         if args.command == "delete":
-            return asyncio.run(_run_delete(config, args.value, args.channel))
+            return asyncio.run(_run_delete(config, args.value, args.channel, options=_filter_options(args)))
         if args.command == "list":
             return asyncio.run(_run_list(config))
         parser.print_help()

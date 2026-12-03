@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from dotenv import dotenv_values
 
@@ -67,7 +68,7 @@ def load_config(
     channels_path = _resolve_optional_path(channels_file)
 
     env_values = _load_env_file(env_path)
-    channels = ()
+    channels: tuple[str, ...] = ()
     if channels_path is not None and channels_path.is_file():
         channels = _load_channels(channels_path)
 

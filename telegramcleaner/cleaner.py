@@ -3,18 +3,23 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Sequence
+from typing import Any
 
 from telebridge import TeleBridgeApp
 from tqdm import tqdm
 
-from .config import CleanerConfig, DEFAULT_LOG_FILE
+from .config import DEFAULT_LOG_FILE, CleanerConfig
 
 DEFAULT_BATCH_SIZE = 100
 PROGRESS_UPDATE_INTERVAL = 3.0
+CONFIRMATION_TIMEOUT = 60.0
+CONFIRM_KEYWORDS = {"yes", "confirm", "ok", "y"}
+CANCEL_KEYWORDS = {"no", "cancel", "n"}
 LOGGER = logging.getLogger("telegramcleaner")
 
 
@@ -53,9 +58,21 @@ class TelegramCleaner:
         *,
         batch_size: int = DEFAULT_BATCH_SIZE,
         log_level: str = "WARNING",
+        dry_run: bool = False,
+        before: datetime | None = None,
+        after: datetime | None = None,
+        media_only: bool = False,
+        skip_pinned: bool = False,
+        own_only: bool = False,
     ) -> None:
         self.config = config
         self.batch_size = batch_size
+        self.dry_run = dry_run
+        self.before = _ensure_utc(before)
+        self.after = _ensure_utc(after)
+        self.media_only = media_only
+        self.skip_pinned = skip_pinned
+        self.own_only = own_only
         self.app = TeleBridgeApp().setup(
             api_id=config.api_id,
             api_hash=config.api_hash,
@@ -76,6 +93,7 @@ class TelegramCleaner:
         self._last_progress_text = ""
         self._last_progress_publish = 0.0
         self._protected_message_ids: dict[int, set[int]] = {}
+        self._pending_deletion: dict[str, Any] | None = None
         self.state: dict[str, bool | str | int] = {
             "running": False,
             "paused": False,
@@ -231,6 +249,9 @@ class TelegramCleaner:
         if not raw_text:
             return
 
+        if await self._handle_pending_confirmation(event, raw_text):
+            return
+
         parsed = self._parse_command(raw_text)
         if parsed is None:
             return
@@ -270,6 +291,13 @@ class TelegramCleaner:
         try:
             if command == "deleteall":
                 entity, channel_label, chat_id = await self._resolve_event_target(event)
+                if not await self._request_deleteall_confirmation(
+                    event,
+                    entity=entity,
+                    channel_label=channel_label,
+                    target_chat_id=chat_id,
+                ):
+                    return
                 await self._start_command_cleanup(
                     control_event=event,
                     channel_label=channel_label,
@@ -316,7 +344,14 @@ class TelegramCleaner:
                     await self._reply_to_event(event, "Usage: clean <channel> or c <channel>")
                     return
 
-                entity, channel_label, _ = await self._resolve_entity_target(argument)
+                entity, channel_label, resolved_chat_id = await self._resolve_entity_target(argument)
+                if not await self._request_deleteall_confirmation(
+                    event,
+                    entity=entity,
+                    channel_label=channel_label,
+                    target_chat_id=resolved_chat_id,
+                ):
+                    return
                 await self._start_command_cleanup(
                     control_event=event,
                     channel_label=channel_label,
@@ -325,6 +360,82 @@ class TelegramCleaner:
                 )
         except Exception as error:
             await self._reply_to_event(event, f"Unable to start cleanup: {error}")
+
+    async def _request_deleteall_confirmation(
+        self,
+        event: Any,
+        *,
+        entity: Any,
+        channel_label: str,
+        target_chat_id: int | None,
+    ) -> bool:
+        """Require an explicit 'yes' reply before a full wipe. Returns True to proceed."""
+
+        chat_id = int(getattr(event, "chat_id", 0))
+        pending = self._pending_deletion
+
+        if pending is not None and pending["chat_id"] == chat_id:
+            same_target = pending["target_chat_id"] == target_chat_id
+            if same_target and time.monotonic() - pending["created"] <= CONFIRMATION_TIMEOUT:
+                return True  # already waiting for confirmation of this exact target
+            self._pending_deletion = None
+
+        self._pending_deletion = {
+            "chat_id": chat_id,
+            "entity": entity,
+            "channel_label": channel_label,
+            "target_chat_id": target_chat_id,
+            "created": time.monotonic(),
+        }
+        await self._reply_to_event(
+            event,
+            f"⚠️ This will delete ALL messages in {channel_label}. This cannot be undone.\n"
+            f"Reply 'yes' within {int(CONFIRMATION_TIMEOUT)} seconds to confirm, or 'no' to cancel.",
+        )
+        return False
+
+    async def _handle_pending_confirmation(self, event: Any, raw_text: str) -> bool:
+        """Handle a yes/no reply while a deleteall confirmation is pending."""
+
+        pending = self._pending_deletion
+        if pending is None:
+            return False
+
+        lowered = raw_text.strip().lower()
+        chat_id = int(getattr(event, "chat_id", 0))
+        if chat_id != pending["chat_id"]:
+            return False
+
+        if lowered in CANCEL_KEYWORDS:
+            self._pending_deletion = None
+            await self._reply_to_event(event, "Cancelled. Nothing was deleted.")
+            return True
+
+        if lowered not in CONFIRM_KEYWORDS:
+            return False
+
+        self._pending_deletion = None
+        if time.monotonic() - pending["created"] > CONFIRMATION_TIMEOUT:
+            await self._reply_to_event(
+                event,
+                "Confirmation expired. Send the command again to restart the process.",
+            )
+            return True
+
+        entity = pending["entity"]
+        channel_label = pending["channel_label"]
+        target_chat_id = pending["target_chat_id"]
+        await self._start_command_cleanup(
+            control_event=event,
+            channel_label=channel_label,
+            target_chat_id=target_chat_id,
+            cleanup_factory=(
+                lambda: self._clean_all_messages(entity, channel_label, target_chat_id=target_chat_id)
+                if target_chat_id is not None
+                else self._clean_all_messages(entity, channel_label)
+            ),
+        )
+        return True
 
     async def _start_command_cleanup(
         self,
@@ -434,6 +545,30 @@ class TelegramCleaner:
         self._last_progress_text = ""
         self._last_progress_publish = 0.0
 
+    def _matches_filters(self, message: Any) -> bool:
+        """Return True when a message passes the active deletion filters."""
+
+        if self.skip_pinned and bool(getattr(message, "pinned", False)):
+            return False
+        if self.media_only and getattr(message, "media", None) is None:
+            return False
+        if self.own_only and not bool(getattr(message, "out", False)):
+            return False
+        message_date = getattr(message, "date", None)
+        if self.before is not None and message_date is not None and message_date >= self.before:
+            return False
+        return not (self.after is not None and message_date is not None and message_date < self.after)
+
+    @property
+    def _filters_active(self) -> bool:
+        return bool(
+            self.before is not None
+            or self.after is not None
+            or self.media_only
+            or self.skip_pinned
+            or self.own_only
+        )
+
     async def _clean_all_messages(
         self,
         entity: Any,
@@ -441,6 +576,9 @@ class TelegramCleaner:
         *,
         target_chat_id: int | None = None,
     ) -> ChannelCleanupResult:
+        if self._filters_active:
+            return await self._clean_all_messages_filtered(entity, channel_label, target_chat_id=target_chat_id)
+
         protected_ids = self._protected_ids(target_chat_id)
         max_message_id = await self._latest_message_id(entity, channel_label)
         total_messages = await self._count_messages(entity, channel_label)
@@ -465,7 +603,7 @@ class TelegramCleaner:
 
         with tqdm(
             total=total_messages,
-            desc=f"Deleting {channel_label}",
+            desc=f"{'Would delete' if self.dry_run else 'Deleting'} {channel_label}",
             unit="msg",
             dynamic_ncols=True,
         ) as progress_bar:
@@ -513,6 +651,88 @@ class TelegramCleaner:
             failed_messages=failed_messages,
         )
 
+    async def _clean_all_messages_filtered(
+        self,
+        entity: Any,
+        channel_label: str,
+        *,
+        target_chat_id: int | None = None,
+    ) -> ChannelCleanupResult:
+        """Delete every message passing the active filters, streaming oldest-first.
+
+        The exact total is unknown up front (filters change the count), so the
+        progress bar runs in indeterminate mode until the pass completes.
+        """
+
+        protected_ids = self._protected_ids(target_chat_id)
+        max_message_id = await self._latest_message_id(entity, channel_label)
+
+        deleted_messages = 0
+        failed_messages = 0
+        matched_messages = 0
+        min_message_id = 0
+
+        with tqdm(
+            desc=f"{'Would delete' if self.dry_run else 'Deleting'} {channel_label}",
+            unit="msg",
+            dynamic_ncols=True,
+        ) as progress_bar:
+            while True:
+                if self._should_stop():
+                    break
+                await self._wait_if_paused()
+                if self._should_stop():
+                    break
+
+                messages = await self._fetch_oldest_batch(
+                    entity,
+                    channel_label,
+                    min_message_id,
+                    max_message_id=max_message_id,
+                )
+                if not messages:
+                    break
+
+                batch_ids: list[int] = []
+                for message in messages:
+                    message_id = getattr(message, "id", None)
+                    if message_id is None:
+                        continue
+                    if message_id > min_message_id:
+                        min_message_id = message_id
+                    if not self._matches_filters(message):
+                        continue
+                    if message_id in protected_ids:
+                        continue
+                    batch_ids.append(message_id)
+
+                if batch_ids:
+                    matched_messages += len(batch_ids)
+                    deleted_in_batch = await self._delete_batch(entity, channel_label, batch_ids)
+                    deleted_messages += deleted_in_batch
+                    failed_messages += len(batch_ids) - deleted_in_batch
+                    progress_bar.update(len(batch_ids))
+                    progress_bar.set_postfix_str(f"deleted={deleted_messages} failed={failed_messages}")
+                    await self._update_state(
+                        deleted=deleted_messages,
+                        failed=failed_messages,
+                        total=matched_messages,
+                    )
+                    await self._maybe_publish_progress()
+
+                if self.before is not None:
+                    newest_date = getattr(messages[-1], "date", None)
+                    if newest_date is not None and newest_date >= self.before:
+                        break
+
+        await self._maybe_publish_progress(force=True)
+        return ChannelCleanupResult(
+            channel=channel_label,
+            total_messages=matched_messages,
+            deleted_messages=deleted_messages,
+            failed_messages=failed_messages,
+        )
+
     async def _clean_recent_messages(
         self,
         entity: Any,
@@ -546,7 +766,7 @@ class TelegramCleaner:
 
         with tqdm(
             total=total_messages,
-            desc=f"Deleting recent messages in {channel_label}",
+            desc=f"{'Would delete' if self.dry_run else 'Deleting'} recent messages in {channel_label}",
             unit="msg",
             dynamic_ncols=True,
         ) as progress_bar:
@@ -602,9 +822,18 @@ class TelegramCleaner:
             if not all_message_ids:
                 break
 
+            all_message_ids = [
+                message.id for message in messages if getattr(message, "id", None) is not None
+            ]
+            if not all_message_ids:
+                break
+
             max_message_id = min(all_message_ids)
-            for message_id in all_message_ids:
-                if message_id in protected_ids:
+            for message in messages:
+                message_id = getattr(message, "id", None)
+                if message_id is None or message_id in protected_ids:
+                    continue
+                if not self._matches_filters(message):
                     continue
                 recent_message_ids.append(message_id)
                 if len(recent_message_ids) >= limit:
@@ -663,6 +892,10 @@ class TelegramCleaner:
         if not message_ids:
             return 0
 
+        if self.dry_run:
+            LOGGER.info("Dry run: would delete %s messages in %s", len(message_ids), channel_label)
+            return len(message_ids)
+
         try:
             await self._call(
                 label=f"delete_batch:{channel_label}",
@@ -687,11 +920,7 @@ class TelegramCleaner:
             try:
                 await self._call(
                     label=f"delete_message:{channel_label}:{message_id}",
-                    operation=lambda current_id=message_id: self._client.delete_messages(
-                        entity,
-                        [current_id],
-                        revoke=True,
-                    ),
+                    operation=self._single_delete_operation(entity, message_id),
                 )
                 deleted_messages += 1
             except Exception as message_error:
@@ -702,6 +931,12 @@ class TelegramCleaner:
                     message_error,
                 )
         return deleted_messages
+
+    def _single_delete_operation(self, entity: Any, message_id: int) -> Callable[[], Awaitable[Any]]:
+        async def operation() -> Any:
+            return await self._client.delete_messages(entity, [message_id], revoke=True)
+
+        return operation
 
     async def _count_messages(self, entity: Any, channel_label: str) -> int:
         messages = await self._call(
@@ -982,6 +1217,14 @@ class TelegramCleaner:
 
 
 TeleBridgeChannelCleaner = TelegramCleaner
+
+
+def _ensure_utc(value: datetime | None) -> datetime | None:
+    """Normalize a user-supplied datetime to timezone-aware UTC for comparisons."""
+
+    if value is None or value.tzinfo is not None:
+        return value
+    return value.replace(tzinfo=timezone.utc)
 
 
 def configure_logging(log_level: str = "WARNING") -> None:
