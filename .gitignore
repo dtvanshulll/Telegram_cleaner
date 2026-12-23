@@ -3,15 +3,10 @@ __pycache__/
 *.session
 *.session-journal
 .env
-channels.json
-*.log
 .venv/
-.smoke-test-venv/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+.*_cache/
 .coverage
-htmlcov/
 build/
 dist/
+*.spec
 *.egg-info/
