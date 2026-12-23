@@ -1,53 +1,62 @@
 from __future__ import annotations
 
-from typing import Final
+import signal
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from getpass import getpass
 
-try:
-    from colorama import Fore, Style, just_fix_windows_console
-except ImportError:  # pragma: no cover - optional dependency fallback
-    Fore = Style = None
-
-    def just_fix_windows_console() -> None:
-        return None
-
-
-COLOR_ENABLED: Final[bool] = Fore is not None and Style is not None
+from colorama import Fore, Style, just_fix_windows_console
 
 
 def initialize_console() -> None:
     just_fix_windows_console()
+    # Channel names can hold any emoji; a console that can't draw one must not crash us.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="replace")
+
+
+def print_plain(message: str = "") -> None:
+    print(message)
 
 
 def print_info(message: str) -> None:
-    print(_colorize(message, color=getattr(Fore, "CYAN", "")))
+    print(f"{Fore.CYAN}{message}{Style.RESET_ALL}")
 
 
 def print_success(message: str) -> None:
-    print(_colorize(message, color=getattr(Fore, "GREEN", "")))
+    print(f"{Fore.GREEN}{message}{Style.RESET_ALL}")
 
 
 def print_warning(message: str) -> None:
-    print(_colorize(message, color=getattr(Fore, "YELLOW", "")))
+    print(f"{Fore.YELLOW}{message}{Style.RESET_ALL}")
 
 
 def print_error(message: str) -> None:
-    print(_colorize(message, color=getattr(Fore, "RED", "")))
+    print(f"{Fore.RED}{message}{Style.RESET_ALL}")
 
 
 def print_header(message: str) -> None:
-    print(_colorize(message, color=getattr(Fore, "BLUE", ""), bright=True))
+    print(f"\n{Style.BRIGHT}{Fore.BLUE}{message}{Style.RESET_ALL}")
 
 
 def prompt_text(message: str) -> str:
-    return input(_colorize(message, color=getattr(Fore, "MAGENTA", ""), bright=True))
+    with _ctrl_c_works():
+        return input(f"{Style.BRIGHT}{Fore.MAGENTA}{message}{Style.RESET_ALL}").strip()
 
 
-def _colorize(message: str, *, color: str = "", bright: bool = False) -> str:
-    if not COLOR_ENABLED:
-        return message
+def prompt_password(message: str) -> str:
+    with _ctrl_c_works():
+        return getpass(message)
 
-    prefix = color
-    if bright:
-        prefix += getattr(Style, "BRIGHT", "")
 
-    return f"{prefix}{message}{getattr(Style, 'RESET_ALL', '')}"
+@contextmanager
+def _ctrl_c_works() -> Iterator[None]:
+    """asyncio only notes the first Ctrl+C and lets input() go on waiting, so bypass it here."""
+    previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)

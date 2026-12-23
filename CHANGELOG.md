@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+- A menu: start it without options, pick a channel by number, pick what goes
+- The list shows every channel and group you own, then every one where you're an admin
+- `TelegramCleaner.exe` for Windows, and a one-line installer for Termux, macOS and Linux
+- Log out from the menu
+- `python -m telegramcleaner`
+
+### Changed
+- Every delete shows the count first and waits for `DELETE` (or `yes` in Telegram)
+- Telegram commands are full names with a slash, like `/deleteall`. One-letter shortcuts are gone everywhere
+- Keys and login live in `~/.telegramcleaner`. A `.env` from an older version still works in its own folder
+- Dates follow your device's clock instead of UTC
+- Messages go newest first
+
+### Fixed
+- Installing from the repo failed, because it needed a version of a dependency that was never published
+- `delete N` deleted without asking
+- Sending `deleteall` twice in Telegram counted as a yes
+- Commands posted in a channel were ignored
+- `--media-only` also took text messages with a link preview
+- Channel IDs like `-100123456789` were read as phone numbers
+
+### Removed
+- TeleBridge. It uses Telethon directly now
+- `channels.json`, the example script and the importable Python functions behind them
+- The log file. If it crashes, the details go to `~/.telegramcleaner/error.log`
+
 ## 0.2.0
 
 ### Added
