@@ -1,10 +1,10 @@
-<img src=".github/assets/banner.svg" alt="TelegramCleaner. Your channel has a past. It doesn't need one." width="100%">
+<img src="https://raw.githubusercontent.com/dtvanshulll/Telegram_cleaner/main/.github/assets/banner.svg" alt="TelegramCleaner. Your channel has a past. It doesn't need one." width="100%">
 
 Deletes messages from your Telegram channels and groups. All of them, or just the ones you regret.
 
 Good for selling a channel, starting over, or pretending 2021 never happened. No judgment. Some judgment.
 
-<p align="center"><img src=".github/assets/demo.svg" alt="Pick a channel, pick what goes, type DELETE, done." width="680"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/dtvanshulll/Telegram_cleaner/main/.github/assets/demo.svg" alt="Pick a channel, pick what goes, type DELETE, done." width="680"></p>
 
 ## Get it
 
