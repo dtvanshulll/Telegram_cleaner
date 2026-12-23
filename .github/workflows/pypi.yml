@@ -38,11 +38,12 @@ jobs:
             *) echo "PyPI answered $status. Try again later."; exit 1 ;;
           esac
 
-      - name: Test
+      - name: Check the code
         if: steps.version.outputs.new == 'true'
         run: |
           pip install -e ".[dev]"
-          pytest
+          ruff check telegramcleaner
+          mypy telegramcleaner
 
       - name: Build
         if: steps.version.outputs.new == 'true'

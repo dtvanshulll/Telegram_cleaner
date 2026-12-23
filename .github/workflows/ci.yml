@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  check:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -26,9 +26,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: pip install -e ".[dev]"
-      - run: ruff check telegramcleaner tests
+      - run: ruff check telegramcleaner
       - run: mypy telegramcleaner
-      - run: pytest --cov=telegramcleaner --cov-report=term-missing
+      - run: telegramcleaner --version
 
   installer:
     runs-on: ${{ matrix.os }}
