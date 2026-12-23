@@ -1,0 +1,38 @@
+name: Publish to PyPI
+
+# Puts the version in telegramcleaner/__init__.py on PyPI: Actions > Publish to PyPI > Run workflow.
+# There is no password here. PyPI trusts this file by its name, so don't rename it.
+# A version can only be uploaded once, so raise the number before running it again.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Build
+        run: |
+          pip install build twine
+          python -m build
+          twine check --strict dist/*
+
+      - name: Check that it installs and opens
+        run: |
+          python -m venv /tmp/try
+          /tmp/try/bin/pip install dist/*.whl
+          /tmp/try/bin/telegramcleaner --version
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
