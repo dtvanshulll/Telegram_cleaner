@@ -12,9 +12,9 @@ case "${PREFIX:-}" in
   *com.termux*)
     BIN="$PREFIX/bin"
     if ! command -v python3 >/dev/null; then
-      say "Installing Python first. This is the slow part, go make tea."
+      say "Installing Python first. This takes a minute."
       # stdin is this script when piped from curl, so don't let pkg read it
-      pkg install -y python </dev/null
+      pkg install -y --no-install-recommends python python-ensurepip-wheels </dev/null
     fi
     ;;
   *)

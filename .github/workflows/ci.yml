@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         include:
           - os: windows-latest
             python-version: "3.13"
@@ -56,5 +56,5 @@ jobs:
             set -e
             cat /share/install.sh | TELEGRAMCLEANER_SOURCE=/share sh
             telegramcleaner --version
-            printf "x\n" | telegramcleaner | tee /tmp/out.txt || true
-            grep -q "First time here" /tmp/out.txt'
+            printf "x\n" | telegramcleaner | tee "$HOME/out.txt" || true
+            grep -q "First time here" "$HOME/out.txt"'
