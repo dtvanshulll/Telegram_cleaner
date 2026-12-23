@@ -1,69 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="TelegramCleaner: clean Telegram channels from the command line">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f172a">
-        <animate attributeName="stop-color" values="#0f172a;#14532d;#0f172a" dur="10s" repeatCount="indefinite"/>
-      </stop>
-      <stop offset="100%" stop-color="#166534">
-        <animate attributeName="stop-color" values="#166534;#365314;#166534" dur="10s" repeatCount="indefinite"/>
-      </stop>
-    </linearGradient>
-    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#f8fafc"/>
-      <stop offset="100%" stop-color="#86efac"/>
-    </linearGradient>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="TelegramCleaner. Your channel has a past. It doesn't need one.">
+  <style>
+    text { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .msg { animation: 9s infinite both; }
+    .m1 { animation-name: one; } .m2 { animation-name: two; } .m3 { animation-name: three; }
+    .strike { stroke: #f85149; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 330; stroke-dashoffset: 330; animation: 9s infinite both; }
+    .s1 { animation-name: cut1; } .s2 { animation-name: cut2; } .s3 { animation-name: cut3; }
+    .empty { animation: empty 9s infinite both; }
+    @keyframes cut1 { 0%, 14% { stroke-dashoffset: 330 } 19%, 100% { stroke-dashoffset: 0 } }
+    @keyframes cut2 { 0%, 28% { stroke-dashoffset: 330 } 33%, 100% { stroke-dashoffset: 0 } }
+    @keyframes cut3 { 0%, 42% { stroke-dashoffset: 330 } 47%, 100% { stroke-dashoffset: 0 } }
+    @keyframes one { 0%, 21% { opacity: 1; transform: none } 25%, 96% { opacity: 0; transform: translateX(60px) } 97% { opacity: 0; transform: none } 100% { opacity: 1; transform: none } }
+    @keyframes two { 0%, 35% { opacity: 1; transform: none } 39%, 96% { opacity: 0; transform: translateX(60px) } 97% { opacity: 0; transform: none } 100% { opacity: 1; transform: none } }
+    @keyframes three { 0%, 49% { opacity: 1; transform: none } 53%, 96% { opacity: 0; transform: translateX(60px) } 97% { opacity: 0; transform: none } 100% { opacity: 1; transform: none } }
+    @keyframes empty { 0%, 57% { opacity: 0 } 63%, 93% { opacity: 1 } 96%, 100% { opacity: 0 } }
+    @media (prefers-reduced-motion: reduce) { .msg, .strike, .empty { animation: none } .empty { opacity: 0 } }
+  </style>
+  <rect width="1200" height="320" rx="16" fill="#0d1117"/>
+  <text x="70" y="158" font-size="68" font-weight="700" fill="#f0f6fc">TelegramCleaner</text>
+  <text x="73" y="208" font-size="27" fill="#9198a1">Your channel has a past. It doesn't need one.</text>
 
-  <rect width="1200" height="300" fill="url(#bg)"/>
-
-  <g fill="#334155" opacity="0.35">
-    <circle cx="90" cy="70" r="1.5"/><circle cx="220" cy="230" r="1.5"/><circle cx="1110" cy="60" r="1.5"/>
-    <circle cx="1030" cy="240" r="1.5"/><circle cx="660" cy="35" r="1.5"/><circle cx="920" cy="45" r="1.5"/>
-  </g>
-
-  <!-- message bubbles being swept away -->
-  <g>
-    <rect x="150" y="120" width="70" height="34" rx="10" fill="#475569" opacity="0.8">
-      <animate attributeName="x" values="150;60" dur="5s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" values="0.8;0" dur="5s" repeatCount="indefinite"/>
-    </rect>
-    <rect x="180" y="170" width="56" height="30" rx="10" fill="#475569" opacity="0.7">
-      <animate attributeName="x" values="180;70" begin="1.2s" dur="5s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" values="0.7;0" begin="1.2s" dur="5s" repeatCount="indefinite"/>
-    </rect>
-    <rect x="160" y="80" width="62" height="30" rx="10" fill="#475569" opacity="0.6">
-      <animate attributeName="x" values="160;55" begin="2.4s" dur="5s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" values="0.6;0" begin="2.4s" dur="5s" repeatCount="indefinite"/>
-    </rect>
-  </g>
-
-  <!-- broom, sweeping back and forth -->
-  <g transform="translate(300,140)">
-    <animateTransform attributeName="transform" type="translate" additive="sum" values="0 0; 26 6; 0 0" dur="2.5s" repeatCount="indefinite"/>
-    <line x1="0" y1="-70" x2="18" y2="30" stroke="#d6a15e" stroke-width="10" stroke-linecap="round"/>
-    <path d="M 2 28 L 44 28 L 58 62 L -12 62 Z" fill="#f59e0b"/>
-    <path d="M -12 62 L 58 62 L 60 70 L -14 70 Z" fill="#b45309"/>
-    <!-- sparkles -->
-    <circle cx="70" cy="50" r="3" fill="#86efac">
-      <animate attributeName="opacity" values="0;1;0" dur="1.2s" repeatCount="indefinite"/>
-    </circle>
-    <circle cx="88" cy="34" r="2" fill="#fde047">
-      <animate attributeName="opacity" values="0;1;0" begin="0.5s" dur="1.2s" repeatCount="indefinite"/>
-    </circle>
-  </g>
-
-  <text x="420" y="145" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="66" font-weight="700" fill="url(#title)">TelegramCleaner</text>
-  <text x="423" y="196" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="26" fill="#94a3b8">Clean Telegram channels from the command line</text>
-
-  <rect x="423" y="216" height="4" rx="2" fill="#22c55e" width="0">
-    <animate attributeName="width" values="0;500;500;0" keyTimes="0;0.35;0.85;1" dur="7s" repeatCount="indefinite"/>
-  </rect>
-
-  <g font-family="'Segoe UI',Arial,sans-serif" font-size="20" fill="#64748b">
-    <text x="423" y="262">dry-run</text>
-    <text x="530" y="262">·</text>
-    <text x="560" y="262">batch deletion</text>
-    <text x="740" y="262">·</text>
-    <text x="770" y="262" fill="#86efac">built on TeleBridge</text>
+  <rect x="730" y="30" width="400" height="260" rx="14" fill="#151b23" stroke="#3d444d"/>
+  <text x="754" y="66" font-size="19" font-weight="600" fill="#f0f6fc">your old channel</text>
+  <line x1="730" y1="84" x2="1130" y2="84" stroke="#3d444d"/>
+  <text class="empty" x="930" y="194" font-size="20" fill="#9198a1" text-anchor="middle">No messages here yet. Sure.</text>
+  <g font-size="19" fill="#f0f6fc">
+    <g class="msg m1"><rect x="750" y="100" width="300" height="48" rx="14" fill="#212830"/><text x="770" y="131">this coin can't go down</text><line class="strike s1" x1="766" y1="125" x2="1030" y2="125"/></g>
+    <g class="msg m2"><rect x="750" y="162" width="340" height="48" rx="14" fill="#212830"/><text x="770" y="193">giveaway tomorrow, promise</text><line class="strike s2" x1="766" y1="187" x2="1070" y2="187"/></g>
+    <g class="msg m3"><rect x="750" y="224" width="270" height="48" rx="14" fill="#212830"/><text x="770" y="255">good morning x 4,000</text><line class="strike s3" x1="766" y1="249" x2="1000" y2="249"/></g>
   </g>
 </svg>

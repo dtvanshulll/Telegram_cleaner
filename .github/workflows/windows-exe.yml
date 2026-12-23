@@ -1,0 +1,52 @@
+name: Windows exe
+
+# Every pull request gets a test build. To release one: Actions > Windows exe > Run workflow.
+# That makes a draft release with the exe attached. Nobody sees it until you press Publish.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Build
+        run: |
+          pip install . "pyinstaller>=6.10,<7"
+          pyinstaller --onefile --name TelegramCleaner --icon .github/assets/icon.ico telegramcleaner/__main__.py
+
+      - name: Check that it opens
+        run: |
+          dist/TelegramCleaner.exe --version
+          printf 'x\n' | dist/TelegramCleaner.exe | tee out.txt || true
+          grep -q "First time here" out.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TelegramCleaner
+          path: dist/TelegramCleaner.exe
+
+      - name: Draft the release
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python -c "import telegramcleaner; print(telegramcleaner.__version__)")
+          gh release create "v$version" dist/TelegramCleaner.exe --draft --target main \
+            --title "TelegramCleaner $version" \
+            --notes "Windows: download TelegramCleaner.exe below and double-click it. Everyone else: see the README."

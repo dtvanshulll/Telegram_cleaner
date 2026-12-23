@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 456" role="img" aria-label="Pick a channel, pick what goes, type DELETE, done.">
+  <style>text{font:16px ui-monospace,'Cascadia Mono',Consolas,Menlo,monospace}.s0{animation:k0 14s infinite both}@keyframes k0{0%,2%{opacity:0}3%,96%{opacity:1}100%{opacity:0}}.a0{animation:b0 14s infinite both}@keyframes b0{0%,7%{opacity:0}8%,96%{opacity:1}100%{opacity:0}}.s1{animation:k1 14s infinite both}@keyframes k1{0%,8%{opacity:0}9%,96%{opacity:1}100%{opacity:0}}.a1{animation:b1 14s infinite both}@keyframes b1{0%,13%{opacity:0}14%,96%{opacity:1}100%{opacity:0}}.s2{animation:k2 14s infinite both}@keyframes k2{0%,16%{opacity:0}17%,96%{opacity:1}100%{opacity:0}}.a2{animation:b2 14s infinite both}@keyframes b2{0%,21%{opacity:0}22%,96%{opacity:1}100%{opacity:0}}.s3{animation:k3 14s infinite both}@keyframes k3{0%,24%{opacity:0}25%,96%{opacity:1}100%{opacity:0}}.a3{animation:b3 14s infinite both}@keyframes b3{0%,29%{opacity:0}30%,96%{opacity:1}100%{opacity:0}}.s4{animation:k4 14s infinite both}@keyframes k4{0%,32%{opacity:0}33%,96%{opacity:1}100%{opacity:0}}.a4{animation:b4 14s infinite both}@keyframes b4{0%,37%{opacity:0}38%,96%{opacity:1}100%{opacity:0}}.s5{animation:k5 14s infinite both}@keyframes k5{0%,46%{opacity:0}47%,96%{opacity:1}100%{opacity:0}}.a5{animation:b5 14s infinite both}@keyframes b5{0%,51%{opacity:0}52%,96%{opacity:1}100%{opacity:0}}.s6{animation:k6 14s infinite both}@keyframes k6{0%,62%{opacity:0}63%,96%{opacity:1}100%{opacity:0}}.a6{animation:b6 14s infinite both}@keyframes b6{0%,67%{opacity:0}68%,96%{opacity:1}100%{opacity:0}}@media (prefers-reduced-motion:reduce){text,tspan{animation:none!important}}</style>
+  <rect width="760" height="456" rx="12" fill="#0d1117" stroke="#3d444d"/>
+  <circle cx="26" cy="24" r="6" fill="#f85149"/><circle cx="46" cy="24" r="6" fill="#d29922"/><circle cx="66" cy="24" r="6" fill="#3fb950"/>
+  <text x="380" y="30" fill="#9198a1" text-anchor="middle">TelegramCleaner</text>
+  <text class="s0" x="28" y="78" fill="#58a6ff" font-weight="700" xml:space="preserve">You own</text>
+  <text class="s0" x="28" y="104" fill="#f0f6fc" xml:space="preserve">  1. Deals Daily @dealsdaily (channel)</text>
+  <text class="s0" x="28" y="130" fill="#f0f6fc" xml:space="preserve">  2. College Friends (group)</text>
+  <text class="s0" x="28" y="156" fill="#58a6ff" font-weight="700" xml:space="preserve">You're an admin in</text>
+  <text class="s0" x="28" y="182" fill="#f0f6fc" xml:space="preserve">  3. Movie Club @movieclub (channel)</text>
+  <text class="s1" x="28" y="218" fill="#d2a8ff" font-weight="700" xml:space="preserve">Which one? <tspan class="a1" fill="#f0f6fc">1</tspan></text>
+  <text class="s2" x="28" y="244" fill="#58a6ff" font-weight="700" xml:space="preserve">What should go?</text>
+  <text class="s2" x="28" y="270" fill="#f0f6fc" xml:space="preserve">  1. Everything     2. The newest messages</text>
+  <text class="s2" x="28" y="296" fill="#f0f6fc" xml:space="preserve">  3. Between dates  4. Only photos, videos and files</text>
+  <text class="s3" x="28" y="322" fill="#d2a8ff" font-weight="700" xml:space="preserve">Pick one: <tspan class="a3" fill="#f0f6fc">1</tspan></text>
+  <text class="s4" x="28" y="348" fill="#d29922" xml:space="preserve">12,480 messages will be deleted from Deals Daily, for everyone.</text>
+  <text class="s4" x="28" y="374" fill="#d29922" xml:space="preserve">There is no undo. Not even if you ask nicely.</text>
+  <text class="s5" x="28" y="400" fill="#d2a8ff" font-weight="700" xml:space="preserve">Type DELETE to go ahead: <tspan class="a5" fill="#f0f6fc">DELETE</tspan></text>
+  <text class="s6" x="28" y="426" fill="#3fb950" font-weight="700" xml:space="preserve">Done. 12,480 deleted.</text>
+</svg>
