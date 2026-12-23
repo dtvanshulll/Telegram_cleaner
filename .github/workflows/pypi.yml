@@ -1,14 +1,18 @@
 name: Publish to PyPI
 
-# Puts the version in telegramcleaner/__init__.py on PyPI: Actions > Publish to PyPI > Run workflow.
+# Runs on every change to main, and uploads only when the version in telegramcleaner/__init__.py
+# isn't on PyPI yet. So to release: raise that number and merge.
 # There is no password here. PyPI trusts this file by its name, so don't rename it.
-# A version can only be uploaded once, so raise the number before running it again.
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency: pypi
 
 jobs:
   publish:
@@ -23,16 +27,32 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Is this version new?
+        id: version
+        run: |
+          version=$(python -c "import telegramcleaner; print(telegramcleaner.__version__)")
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/dtvanshul-telegram-cleaner/$version/json")
+          case "$status" in
+            200) echo "$version is already on PyPI, nothing to do."; echo "new=false" >> "$GITHUB_OUTPUT" ;;
+            404) echo "$version is new."; echo "new=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "PyPI answered $status. Try again later."; exit 1 ;;
+          esac
+
+      - name: Test
+        if: steps.version.outputs.new == 'true'
+        run: |
+          pip install -e ".[dev]"
+          pytest
+
       - name: Build
+        if: steps.version.outputs.new == 'true'
         run: |
           pip install build twine
           python -m build
           twine check --strict dist/*
-
-      - name: Check that it installs and opens
-        run: |
           python -m venv /tmp/try
           /tmp/try/bin/pip install dist/*.whl
           /tmp/try/bin/telegramcleaner --version
 
       - uses: pypa/gh-action-pypi-publish@release/v1
+        if: steps.version.outputs.new == 'true'
